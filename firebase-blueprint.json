@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "student": {
+      "title": "Student",
+      "description": "A student belonging to a teacher.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "studentNumber": { "type": "string" },
+        "phone": { "type": "string" },
+        "center": { "type": "string" },
+        "notes": { "type": "array", "items": { "type": "string" } },
+        "groupYear": { "type": "string" },
+        "groupDay": { "type": "string" },
+        "groupTime": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "name", "phone"]
+    },
+    "attendance": {
+      "title": "Attendance",
+      "description": "Daily attendance records for a teacher.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string" },
+        "records": { 
+          "type": "object", 
+          "additionalProperties": { 
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "time": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "grade": {
+      "title": "Grade",
+      "description": "A grade record for a student from a teacher.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "exam": { "type": "string" },
+        "score": { "type": "string" },
+        "max": { "type": "string" },
+        "phone": { "type": "string" },
+        "date": { "type": "string" },
+        "homework": { "type": "string" },
+        "focus": { "type": "string" },
+        "comment": { "type": "string" }
+      }
+    },
+    "user": {
+      "title": "User",
+      "description": "A teacher account.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "enum": ["teacher", "admin"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "number" }
+      }
+    },
+    "center": {
+      "title": "Center",
+      "description": "A tutoring center managed by the teacher.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "name"]
+    },
+    "exam": {
+      "title": "Exam",
+      "description": "A multiple choice exam created by the teacher.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "question": { "type": "string" },
+        "options": { "type": "array", "items": { "type": "string" } },
+        "correctOptionIndex": { "type": "number" },
+        "center": { "type": "string" },
+        "groupYear": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "title", "question", "options", "correctOptionIndex", "center", "groupYear"]
+    },
+    "submission": {
+      "title": "Submission",
+      "description": "A student response to an exam.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "selectedOptionIndex": { "type": "number" },
+        "isCorrect": { "type": "boolean" },
+        "score": { "type": "number" },
+        "submittedAt": { "type": "number" }
+      },
+      "required": ["studentId", "studentName", "selectedOptionIndex", "isCorrect", "score"]
+    },
+    "subscriptionCode": {
+      "title": "SubscriptionCode",
+      "description": "A subscription activation code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "durationDays": { "type": "number" },
+        "isUsed": { "type": "boolean" },
+        "usedBy": { "type": "string" },
+        "usedAt": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "durationDays", "isUsed", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/user" },
+      "description": "Teacher accounts."
+    },
+    "/users/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/student" },
+      "description": "Students of a given teacher."
+    },
+    "/users/{userId}/attendance/{date}": {
+      "schema": { "$ref": "#/entities/attendance" },
+      "description": "Attendance records of a given teacher by date."
+    },
+    "/users/{userId}/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/grade" },
+      "description": "Grades of a given teacher."
+    },
+    "/users/{userId}/centers/{centerId}": {
+      "schema": { "$ref": "#/entities/center" },
+      "description": "Tutoring centers managed by a teacher."
+    },
+    "/users/{userId}/exams/{examId}": {
+      "schema": { "$ref": "#/entities/exam" },
+      "description": "Exams created by a teacher."
+    },
+    "/users/{userId}/exams/{examId}/submissions/{studentId}": {
+      "schema": { "$ref": "#/entities/submission" },
+      "description": "Student exam submissions."
+    },
+    "/subscriptionCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/subscriptionCode" },
+      "description": "Subscription codes."
+    }
+  }
+}

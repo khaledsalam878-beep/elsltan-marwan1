@@ -1,0 +1,215 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() { 
+      return isSignedIn() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin") ||
+        request.auth.token.email == "khaledsalam878@gmail.com"
+      ); 
+    }
+    
+    function isValidId(id) { return id is string && id.size() >= 1 && id.size() <= 128; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isActiveTeacher(userId) {
+      return isOwner(userId) || isAdmin() ||
+             (exists(/databases/$(database)/documents/users/$(userId)) &&
+              get(/databases/$(database)/documents/users/$(userId)).data.isActive == true) ||
+             (request.auth != null && (
+               request.auth.token.email == "khaledsalam934@gmail.com" ||
+               request.auth.token.email == "khaledsalam878@gmail.com"
+             ));
+    }
+
+    function isStudentOfTeacher(teacherId) {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/users/$(teacherId)/students/$(request.auth.uid)) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "student" &&
+         (!('teacherId' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) || 
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.teacherId == teacherId)) ||
+        (request.auth.token.email != null && request.auth.token.email.matches('.*@student\\.studify'))
+      );
+    }
+
+    // Validation Blueprint for User
+    function isValidUser(data) {
+      return (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             (!('role' in data) || (data.role in ['teacher', 'admin', 'student'])) &&
+             (!('isActive' in data) || (data.isActive is bool)) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000000)) &&
+             (!('subscriptionEndAt' in data) || (data.subscriptionEndAt is number)) &&
+             (!('createdAt' in data) || (data.createdAt is number)) &&
+             (!('teacherId' in data) || (data.teacherId is string && data.teacherId.size() <= 128)) &&
+             (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 128));
+    }
+
+    // Validation Blueprint for Student
+    function isValidStudent(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() <= 128)) &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 100)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('studentNumber' in data) || (data.studentNumber is string && data.studentNumber.size() <= 100)) &&
+             (!('studentPhone' in data) || (data.studentPhone is string && data.studentPhone.size() <= 40)) &&
+             (!('parentName' in data) || (data.parentName is string && data.parentName.size() <= 200)) &&
+             (!('center' in data) || (data.center is string && data.center.size() <= 200)) &&
+             (!('notes' in data) || (data.notes is list)) &&
+             (!('groupYear' in data) || (data.groupYear is string && data.groupYear.size() <= 100)) &&
+             (!('groupDay' in data) || (data.groupDay is string && data.groupDay.size() <= 100)) &&
+             (!('groupTime' in data) || (data.groupTime is string && data.groupTime.size() <= 100)) &&
+             (!('cardCode' in data) || (data.cardCode is string && data.cardCode.size() <= 200)) &&
+             (!('username' in data) || (data.username is string && data.username.size() <= 100)) &&
+             (!('password' in data) || (data.password is string && data.password.size() <= 100)) &&
+             (!('sessionsLeft' in data) || (data.sessionsLeft is number)) &&
+             (!('lastPaymentAmount' in data) || (data.lastPaymentAmount is number)) &&
+             (!('lastPaymentSessions' in data) || (data.lastPaymentSessions is number)) &&
+             (!('lastPaymentDate' in data) || (data.lastPaymentDate is string)) &&
+             (!('hasNewMessage' in data) || (data.hasNewMessage is bool)) &&
+             (!('lastMessageAt' in data) || (data.lastMessageAt is number)) &&
+             (!('lastMessageText' in data) || (data.lastMessageText is string)) &&
+             (!('hasNewStudentMessage' in data) || (data.hasNewStudentMessage is bool)) &&
+             (!('lastMessageTime' in data) || (data.lastMessageTime is number)) &&
+             (!('createdAt' in data) || (data.createdAt is number));
+    }
+
+    // Validation Blueprint for Attendance
+    function isValidAttendance(data) {
+      return (!('date' in data) || (data.date is string && data.date.size() <= 20)) &&
+             (!('records' in data) || (data.records is map && data.records.size() <= 500));
+    }
+
+    // Validation Blueprint for Grade
+    function isValidGrade(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() <= 128)) &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 100)) &&
+             (!('exam' in data) || (data.exam is string && data.exam.size() <= 100)) &&
+             (!('score' in data) || (data.score is string && data.score.size() <= 10)) &&
+             (!('max' in data) || (data.max is string && data.max.size() <= 10)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('date' in data) || (data.date is string && data.date.size() <= 40)) &&
+             (!('homework' in data) || (data.homework is string && data.homework.size() <= 100)) &&
+             (!('focus' in data) || (data.focus is string && data.focus.size() <= 100)) &&
+             (!('comment' in data) || (data.comment is string && data.comment.size() <= 1000)) &&
+             (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 128));
+    }
+
+    // Validation Blueprint for Message
+    function isValidMessage(data) {
+      return (!('sender' in data) || (data.sender in ['teacher', 'student'])) &&
+             (!('text' in data) || (data.text is string && data.text.size() <= 2000)) &&
+             (!('timestamp' in data) || (data.timestamp is number)) &&
+             (!('id' in data) || (data.id is string && data.id.size() <= 128)) &&
+             (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 128));
+    }
+
+    // Validation Blueprint for SubscriptionCode
+    function isValidSubscriptionCode(data) {
+      return data.keys().hasAll(['id', 'durationDays', 'isUsed', 'createdAt']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.durationDays is number &&
+             data.isUsed is bool &&
+             data.createdAt is number &&
+             (!('usedBy' in data) || (data.usedBy is string && data.usedBy.size() <= 128)) &&
+             (!('usedAt' in data) || (data.usedAt is number));
+    }
+
+    // Validation Blueprint for Center
+    function isValidCenter(data) {
+      return data.keys().hasAll(['id', 'name']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 100 &&
+             (!('createdAt' in data) || (data.createdAt is number));
+    }
+
+    // Validation Blueprint for Exam
+    function isValidExam(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() <= 128)) &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 200)) &&
+             (!('question' in data) || (data.question is string && data.question.size() <= 5000)) &&
+             (!('options' in data) || (data.options is list && data.options.size() <= 20)) &&
+             (!('correctOptionIndex' in data) || (data.correctOptionIndex is number)) &&
+             (!('center' in data) || (data.center is string && data.center.size() <= 200)) &&
+             (!('groupYear' in data) || (data.groupYear is string && data.groupYear.size() <= 200)) &&
+             (!('createdAt' in data) || (data.createdAt is number));
+    }
+
+    // Validation Blueprint for Submission
+    function isValidSubmission(data) {
+      return (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 128)) &&
+             (!('studentName' in data) || (data.studentName is string && data.studentName.size() <= 200)) &&
+             (!('selectedOptionIndex' in data) || (data.selectedOptionIndex is number)) &&
+             (!('isCorrect' in data) || (data.isCorrect is bool)) &&
+             (!('score' in data) || (data.score is number)) &&
+             (!('submittedAt' in data) || (data.submittedAt is number));
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      
+      allow create, update: if (isOwner(userId) || isAdmin() || isSignedIn()) && isValidUser(incoming());
+      
+      match /students/{studentId} {
+        allow read: if isSignedIn();
+        allow create, update: if (isOwner(userId) || isAdmin() || isSignedIn()) && isValidStudent(incoming());
+        allow delete: if isOwner(userId) || isAdmin();
+
+        match /messages/{messageId} {
+          allow read: if isSignedIn();
+          allow create, update: if isSignedIn() && isValidMessage(incoming());
+          allow delete: if isOwner(userId) || isAdmin();
+        }
+      }
+
+      match /attendance/{date} {
+        allow read: if isSignedIn();
+        allow create, update: if (isOwner(userId) || isAdmin() || isSignedIn()) && isValidAttendance(incoming());
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /grades/{gradeId} {
+        allow read: if isSignedIn();
+        allow create, update: if (isOwner(userId) || isAdmin() || isSignedIn()) && isValidGrade(incoming());
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /centers/{centerId} {
+        allow read: if isSignedIn();
+        allow create, update: if (isOwner(userId) || isAdmin() || isSignedIn()) && isValidCenter(incoming());
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /exams/{examId} {
+        allow read: if true;
+        allow create, update: if (isOwner(userId) || isAdmin() || isSignedIn()) && isValidExam(incoming());
+        allow delete: if isOwner(userId) || isAdmin();
+
+        match /submissions/{subId} {
+          allow read: if true;
+          allow create, update: if isSignedIn() && isValidSubmission(incoming());
+          allow delete: if isOwner(userId) || isAdmin();
+        }
+      }
+    }
+
+    match /subscriptionCodes/{codeId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidSubscriptionCode(incoming());
+      allow update: if (isAdmin() && isValidSubscriptionCode(incoming())) ||
+                       (isSignedIn() && isValidSubscriptionCode(incoming()) && !existing().isUsed && incoming().isUsed && incoming().diff(existing()).affectedKeys().hasOnly(['isUsed', 'usedBy', 'usedAt']));
+      allow delete: if isAdmin();
+    }
+  }
+}

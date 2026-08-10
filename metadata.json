@@ -1,0 +1,10 @@
+{
+  "name": "QR Student Attendance System",
+  "description": "نظام شامل لإدارة حضور الطلاب والدرجات والاشتراكات باستخدام أكواد QR والباركود",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
